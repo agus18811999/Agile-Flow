@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sprint Planner Premium</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+   
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: { fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] } }
+            }
+        }
+    </script>
+
+    <style>
+        /* GRADASI MESH PREMIUM SOFT (Tanpa Putih/Hitam) */
+        body {
+            background-color: #e0c3fc;
+            background-image: 
+                radial-gradient(at 0% 0%, hsla(253,16%,7%,0) 0, transparent 50%), 
+                radial-gradient(at 50% 0%, hsla(225,39%,30%,0) 0, transparent 50%), 
+                radial-gradient(at 100% 0%, hsla(339,49%,30%,0) 0, transparent 50%),
+                linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            background-attachment: fixed;
+            color: #1e293b;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* EFEK KACA (GLASSMORPHISM) SANGAT MEWAH */
+        .glass {
+            background: rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
+        }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            transition: transform 0.2s, box-shadow 0.2s;
+            cursor: grab;
+        }
+        .glass-card:active { cursor: grabbing; }
+        .glass-card:hover { transform: translateY(-3px); box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+
+        .glass-input {
+            background: rgba(255, 255, 255, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            transition: all 0.3s;
+        }
+        .glass-input:focus { background: rgba(255, 255, 255, 0.9); outline: none; border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2); }
+
+        /* FIX MUTLAK SWEETALERT2 x TAILWIND */
+        .swal2-icon, .swal2-icon * { box-sizing: content-box !important; }
+        .swal2-success-circular-line-left, .swal2-success-circular-line-right, .swal2-success-fix { background-color: transparent !important; }
+
+        /* Area Drag & Drop agar responsif */
+        .kanban-col { min-height: 50vh; }
+        
+        /* Modal Animation */
+        .modal { opacity: 0; visibility: hidden; transition: all 0.3s ease; }
+        .modal.active { opacity: 1; visibility: visible; }
+        .modal-content { transform: translateY(-20px); transition: all 0.3s ease; }
+        .modal.active .modal-content { transform: translateY(0); }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <header class="max-w-7xl mx-auto mb-10 glass rounded-3xl p-6 flex flex-col md:flex-row justify-between items-center gap-6">
+        <div class="flex items-center gap-5">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-violet-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-violet-500/30">
+                <i class="fa-solid fa-layer-group text-2xl text-white"></i>
+            </div>
+            <div>
+                <h1 class="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-violet-800 to-indigo-700 tracking-tight">Agile Flow</h1>
+                <p class="text-indigo-900/70 font-semibold text-sm uppercase tracking-widest mt-1">Smart Sprint Planner</p>
+            </div>
+        </div>
+        
+        <div class="flex gap-4 w-full md:w-auto">
+            <div class="glass px-4 py-2 rounded-xl flex items-center gap-3 w-full md:w-auto border-white/60">
+                <i class="fa-solid fa-filter text-violet-500"></i>
+                <select id="filterSprint" class="bg-transparent font-bold text-slate-700 outline-none w-full">
+                    <option value="all">Semua Sprint</option>
+                    <option value="Minggu 1">Minggu 1</option>
+                    <option value="Minggu 2">Minggu 2</option>
+                    <option value="Minggu 3">Minggu 3</option>
+                    <option value="Minggu 4">Minggu 4</option>
+                </select>
+            </div>
+            <button onclick="toggleModal(true)" class="bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg shadow-violet-500/30 transition-all hover:scale-105 flex items-center gap-2 flex-none">
+                <i class="fa-solid fa-plus"></i> <span class="hidden md:inline">Tugas Baru</span>
+            </button>
+        </div>
+    </header>
+
+    <div id="loadingBoard" class="flex flex-col items-center justify-center py-20">
+        <i class="fa-solid fa-circle-notch fa-spin text-4xl text-violet-600 mb-4"></i>
+        <p class="font-bold text-violet-800 animate-pulse">Menyinkronkan Papan Kanban...</p>
+    </div>
+
+    <main class="max-w-7xl mx-auto hidden" id="kanbanBoard">
+        
+        <div class="flex justify-center gap-3 mb-8 glass w-fit mx-auto p-1.5 rounded-2xl border-white/60">
+            <button onclick="setFilterStatus('To Do')" id="tab-To-Do" class="px-6 py-2 rounded-xl font-bold transition-all bg-rose-400 text-white shadow-md">To Do</button>
+            <button onclick="setFilterStatus('In Progress')" id="tab-In-Progress" class="px-6 py-2 rounded-xl font-bold transition-all text-slate-600 hover:bg-white/50">In Progress</button>
+            <button onclick="setFilterStatus('Done')" id="tab-Done" class="px-6 py-2 rounded-xl font-bold transition-all text-slate-600 hover:bg-white/50">Done</button>
+        </div>
+
+        <div id="task-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            </div>
+    </main>
+
+    <div id="taskModal" class="modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-violet-900/40 backdrop-blur-sm">
+        <div class="modal-content glass w-full max-w-lg rounded-3xl p-8 relative border-white/60">
+            <button onclick="toggleModal(false)" class="absolute top-6 right-6 text-slate-500 hover:text-slate-800 bg-white/50 w-8 h-8 rounded-full flex items-center justify-center transition-all">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            
+            <h2 class="text-2xl font-extrabold text-slate-800 mb-6">Tambah Tugas Sprint</h2>
+
+            <form id="taskForm" class="space-y-5">
+                <input type="hidden" name="action" value="add">
+                
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">Nama Tugas</label>
+                    <input type="text" name="tugas" required class="w-full glass-input rounded-xl px-4 py-3 font-medium" placeholder="Contoh: Desain Halaman Login">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1">Pilih Sprint</label>
+                        <select name="sprint" class="w-full glass-input rounded-xl px-4 py-3 font-medium">
+                            <option value="Minggu 1">Minggu 1</option>
+                            <option value="Minggu 2">Minggu 2</option>
+                            <option value="Minggu 3">Minggu 3</option>
+                            <option value="Minggu 4">Minggu 4</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1">Estimasi (Jam)</label>
+                        <input type="number" name="estimasi" required min="1" class="w-full glass-input rounded-xl px-4 py-3 font-medium" placeholder="Misal: 4">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1">Start Date</label>
+                        <input type="date" name="startDate" required class="w-full glass-input rounded-xl px-4 py-3 font-medium text-slate-600">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1">End Date</label>
+                        <input type="date" name="endDate" required class="w-full glass-input rounded-xl px-4 py-3 font-medium text-slate-600">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">Penanggung Jawab (PIC)</label>
+                    <input type="text" name="pic" required class="w-full glass-input rounded-xl px-4 py-3 font-medium" placeholder="Nama Anggota Tim">
+                </div>
+<div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">Link Pengerjaan / Referensi</label>
+                    <input type="url" name="link" class="w-full glass-input rounded-xl px-4 py-3 font-medium" placeholder="https://...">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">Deskripsi Tugas</label>
+                    <textarea name="deskripsi" rows="2" required class="w-full glass-input rounded-xl px-4 py-3 font-medium" placeholder="Jelaskan detail tugas..."></textarea>
+                </div>
+                <div class="pt-4">
+                    <button type="submit" id="btnSubmit" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-3.5 rounded-xl shadow-lg transition-all flex justify-center items-center gap-2">
+                        <span id="submitText">Simpan Tugas</span>
+                        <i id="submitLoader" class="fa-solid fa-spinner fa-spin hidden"></i>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ========================================================
+        // 1. MASUKKAN URL GOOGLE SCRIPT-MU DI SINI
+        // ========================================================
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwMUK2gx58WZwqdHowEL6GvdLStOInYC_K75ByqOoXK4EVhKsaqhhJWkvkYedfmRCBdMg/exec'; 
+
+        let globalTasks = [];
+
+        // Inisiasi Saat Web Dimuat
+        document.addEventListener("DOMContentLoaded", () => {
+            fetchTasks();
+           
+        });
+
+        // ========================================================
+        // 2. FETCH DATA DARI DATABASE
+        // ========================================================
+        async function fetchTasks() {
+            document.getElementById('loadingBoard').style.display = 'flex';
+            document.getElementById('kanbanBoard').style.display = 'none';
+
+            try {
+                const response = await fetch(SCRIPT_URL);
+                const json = await response.json();
+                
+                if (json.status === "success") {
+                    globalTasks = json.data;
+                    renderBoard();
+                }
+            } catch (error) {
+                Swal.fire('Error Database', 'Gagal memuat tugas.', 'error');
+            } finally {
+                document.getElementById('loadingBoard').style.display = 'none';
+                document.getElementById('kanbanBoard').style.display = 'grid';
+            }
+        }
+
+        // ========================================================
+        // 3. RENDER KARTU KE DALAM KOLOM KANBAN
+        // ========================================================
+       // ========================================================
+        // 3. RENDER KARTU KE DALAM KOLOM KANBAN (DENGAN DROPDOWN STATUS)
+        // ========================================================
+   // ========================================================
+        // 3. RENDER KARTU KE DALAM KOLOM KANBAN (PREMIUM CARD DESIGN)
+        // ========================================================
+       // ========================================================
+        // REVISI JS: FILTER TAB & RENDER KARTU GRID
+        // ========================================================
+        let currentStatusFilter = 'To Do'; // Status default saat dibuka
+
+        // Fungsi saat Tab di-klik
+        function setFilterStatus(status) {
+            currentStatusFilter = status;
+            
+            // Reset gaya semua tab
+            ['To-Do', 'In-Progress', 'Done'].forEach(id => {
+                const btn = document.getElementById(`tab-${id.replace(' ', '-')}`);
+                if(btn) {
+                    btn.className = "px-6 py-2 rounded-xl font-bold transition-all text-slate-600 hover:bg-white/50";
+                }
+            });
+
+            // Beri warna khusus pada tab yang aktif
+            const activeBtn = document.getElementById(`tab-${status.replace(' ', '-')}`);
+            if(status === 'To Do') activeBtn.className = "px-6 py-2 rounded-xl font-bold transition-all bg-rose-400 text-white shadow-md";
+            if(status === 'In Progress') activeBtn.className = "px-6 py-2 rounded-xl font-bold transition-all bg-amber-400 text-white shadow-md";
+            if(status === 'Done') activeBtn.className = "px-6 py-2 rounded-xl font-bold transition-all bg-emerald-400 text-white shadow-md";
+
+            renderBoard(); // Render ulang sesuai filter
+        }
+
+        // Fungsi Render Papan Baru
+    // ========================================================
+        // 3. RENDER KARTU KE DALAM KOLOM KANBAN (DENGAN TANGGAL RAPI & ANTI-ERROR)
+        // ========================================================
+   // ========================================================
+        // 3. RENDER KARTU KE DALAM KOLOM KANBAN (DENGAN PENCARI PINTAR)
+        // ========================================================
+        function renderBoard() {
+            const taskGrid = document.getElementById('task-grid');
+            taskGrid.innerHTML = ''; 
+
+            const filterMinggu = document.getElementById('filterSprint').value;
+
+            // FUNGSI FORMAT TANGGAL
+            const formatTgl = (tgl) => {
+                if(!tgl || tgl === "") return "-";
+                const d = new Date(tgl);
+                return isNaN(d) ? tgl : d.toLocaleDateString('id-ID', {day: 'numeric', month: 'short', year: 'numeric'});
+            };
+
+            // 🔥 FUNGSI PENCARI PINTAR (ANTI-TYPO / ANTI-SPASI GOOGLE SHEETS)
+            const temukanData = (objek, kataKunci) => {
+                // Hapus semua spasi dan jadikan huruf kecil untuk dicocokkan
+                const kunciAsli = Object.keys(objek).find(k => k.toLowerCase().replace(/\s/g, '') === kataKunci.toLowerCase().replace(/\s/g, ''));
+                return kunciAsli ? objek[kunciAsli] : "";
+            };
+
+            globalTasks.forEach((task, index) => {
+                if(!task.ID) return;
+                
+                // Tampilkan data aslinya di Console agar kita bisa mengintip isi Google Sheets (Untuk Debugging)
+                if(index === 0) console.log("MENGINTIP DATA DARI GOOGLE:", task);
+
+                if(task.Status !== currentStatusFilter) return;
+                if(filterMinggu !== 'all' && task["Minggu Sprint"] !== filterMinggu) return;
+
+                const avatarUrl = `https://ui-avatars.com/api/?name=${task["Penanggung Jawab"]}&background=random&color=fff&rounded=true&bold=true`;
+                let statusColor = task.Status === "To Do" ? "text-rose-500" : task.Status === "In Progress" ? "text-amber-500" : "text-emerald-500";
+
+                // MENGAMBIL DATA MENGGUNAKAN PENCARI PINTAR
+                const startDateRaw = temukanData(task, "startdate");
+                const endDateRaw = temukanData(task, "enddate");
+                const deskripsiRaw = temukanData(task, "deskripsitugas");
+                const linkRaw = temukanData(task, "linkpengerjaan");
+
+                const cardHTML = `
+                    <div class="glass-card relative p-5 rounded-2xl border border-white/60 hover:border-white/80 transition-all duration-300 group overflow-hidden">
+                        <div class="absolute -top-10 -right-10 w-24 h-24 bg-gradient-to-br from-violet-300/40 to-fuchsia-300/40 rounded-full blur-xl group-hover:scale-150 transition-transform duration-500 z-0"></div>
+                        
+                        <div class="relative z-10">
+                            <div class="flex justify-between items-center mb-4">
+                                <span class="bg-gradient-to-r from-white/80 to-white/40 text-violet-700 text-[10px] font-extrabold px-3 py-1.5 rounded-lg uppercase tracking-wider shadow-sm border border-white/60 backdrop-blur-sm">
+                                    ${task["Minggu Sprint"]}
+                                </span>
+                                
+                                <select onchange="ubahStatusManual(this, '${task.ID}')" class="text-[10px] font-bold bg-white/40 hover:bg-white/70 border border-white/60 rounded-lg ${statusColor} outline-none cursor-pointer py-1.5 px-2.5 shadow-sm transition-all text-center">
+                                    <option value="To Do" ${task.Status === 'To Do' ? 'selected' : ''}>To Do</option>
+                                    <option value="In Progress" ${task.Status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+                                    <option value="Done" ${task.Status === 'Done' ? 'selected' : ''}>Done</option>
+                                </select>
+                            </div>
+                            
+                            <h3 class="font-extrabold text-slate-800 text-[17px] leading-tight mb-2 group-hover:text-violet-700 transition-colors pr-2">
+                                ${task["Nama Tugas"]}
+                            </h3>
+                            
+                            <p class="text-xs text-slate-600 mb-4 line-clamp-2 leading-relaxed">
+                                ${deskripsiRaw || "-"}
+                            </p>
+
+                            <div class="grid grid-cols-2 gap-3 mb-4 bg-white/40 p-2.5 rounded-xl border border-white/50 shadow-sm">
+                                <div>
+                                    <span class="block text-[9px] text-slate-400 font-bold uppercase tracking-widest mb-0.5">Start Date</span>
+                                    <span class="text-xs font-bold text-slate-700"><i class="fa-regular fa-calendar text-violet-400 mr-1"></i> ${formatTgl(startDateRaw)}</span>
+                                </div>
+                                <div>
+                                    <span class="block text-[9px] text-slate-400 font-bold uppercase tracking-widest mb-0.5">End Date</span>
+                                    <span class="text-xs font-bold text-slate-700"><i class="fa-regular fa-calendar-check text-violet-400 mr-1"></i> ${formatTgl(endDateRaw)}</span>
+                                </div>
+                            </div>
+
+                            ${linkRaw ? `
+                            <a href="${linkRaw}" target="_blank" class="block w-full text-center bg-violet-100 hover:bg-violet-200 text-violet-700 text-xs font-bold py-2.5 rounded-lg mb-4 transition-colors shadow-sm">
+                                <i class="fa-solid fa-link mr-1"></i> Buka File / Link
+                            </a>` : ''}
+                            
+                            <div class="flex justify-between items-end border-t border-slate-200/50 pt-3.5">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="relative">
+                                        <img src="${avatarUrl}" class="w-8 h-8 rounded-full shadow-md border-2 border-white object-cover">
+                                        <div class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-400 border-2 border-white rounded-full"></div>
+                                    </div>
+                                    <div class="flex flex-col">
+                                        <span class="text-[9px] text-slate-400 font-bold uppercase tracking-widest mb-0.5">PIC</span>
+                                        <span class="text-xs font-bold text-slate-700 leading-none">${task["Penanggung Jawab"]}</span>
+                                    </div>
+                                </div>
+                                
+                                <div class="flex flex-col items-end">
+                                    <span class="text-[9px] text-slate-400 font-bold uppercase tracking-widest mb-1">Estimasi</span>
+                                    <span class="text-slate-600 text-xs font-bold bg-white/50 px-2 py-1 rounded-md border border-white/40 shadow-sm flex items-center gap-1.5">
+                                        <i class="fa-solid fa-hourglass-half text-amber-500/80"></i> ${task["Estimasi Waktu (Jam)"]} Jam
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                taskGrid.innerHTML += cardHTML;
+            });
+
+            if(taskGrid.innerHTML === '') {
+                taskGrid.innerHTML = `
+                <div class="col-span-full text-center py-10 bg-white/30 rounded-2xl border border-white/50">
+                    <i class="fa-solid fa-folder-open text-4xl text-violet-300 mb-3"></i>
+                    <p class="font-bold text-slate-600">Tidak ada tugas di kategori ini.</p>
+                </div>`;
+            }
+        }
+        // ========================================================
+        // 4. LOGIKA DRAG & DROP AJAIB (DENGAN SORTABLE.JS)
+        // ========================================================
+      
+        // ========================================================
+        // 5. UPDATE STATUS (BACKGROUND SYNC)
+        // ========================================================
+        async function updateStatusToDatabase(id, newStatus) {
+            // Tampilkan Toast Loading kecil di pojok
+            const Toast = Swal.mixin({ toast: true, position: 'bottom-end', showConfirmButton: false, timerProgressBar: true });
+            Toast.fire({ icon: 'info', title: 'Menyinkronkan pergerakan...' });
+
+            const formData = new URLSearchParams();
+            formData.append('action', 'update_status');
+            formData.append('id', id);
+            formData.append('status', newStatus);
+
+            try {
+                await fetch(SCRIPT_URL, { method: 'POST', body: formData });
+                
+                // Update data lokal & render ulang counter
+                const taskIndex = globalTasks.findIndex(t => t.ID === id);
+                if(taskIndex > -1) globalTasks[taskIndex].Status = newStatus;
+                renderBoard();
+
+                Toast.fire({ icon: 'success', title: 'Tersimpan!', timer: 1500 });
+            } catch (error) {
+                Toast.fire({ icon: 'error', title: 'Gagal sinkron.' });
+                fetchTasks(); // Kembalikan ke posisi semula jika gagal
+            }
+        }
+// ========================================================
+        // 7. FUNGSI UBAH STATUS MELALUI DROPDOWN
+        // ========================================================
+        function ubahStatusManual(elemenSelect, idTugas) {
+            const statusBaru = elemenSelect.value;
+            // Panggil fungsi sinkronisasi database yang sudah kita buat sebelumnya
+            updateStatusToDatabase(idTugas, statusBaru);
+        }
+        // ========================================================
+        // 6. TAMBAH TUGAS BARU
+        // ========================================================
+        document.getElementById('taskForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btnText = document.getElementById('submitText');
+            const btnLoader = document.getElementById('submitLoader');
+            
+            btnText.innerText = "Menyimpan...";
+            btnLoader.classList.remove('hidden');
+
+            const formData = new URLSearchParams(new FormData(e.target));
+
+            try {
+                await fetch(SCRIPT_URL, { method: 'POST', body: formData });
+                
+                Swal.fire({
+                    title: 'Tugas Ditambahkan!',
+                    text: 'Berhasil masuk ke antrean sprint.',
+                    icon: 'success',
+                    background: 'rgba(255, 255, 255, 0.95)',
+                    backdrop: 'rgba(91, 33, 182, 0.4)',
+                    confirmButtonColor: '#7c3aed',
+                    customClass: { popup: 'rounded-3xl shadow-2xl' }
+                });
+
+                e.target.reset();
+                toggleModal(false);
+                fetchTasks(); // Ambil data terbaru
+
+            } catch (error) {
+                Swal.fire('Error', 'Gagal menambahkan tugas.', 'error');
+            } finally {
+                btnText.innerText = "Simpan Tugas";
+                btnLoader.classList.add('hidden');
+            }
+        });
+
+        // Utilitas Filter & Modal
+        document.getElementById('filterSprint').addEventListener('change', renderBoard);
+        function toggleModal(show) {
+            document.getElementById('taskModal').classList.toggle('active', show);
+        }
+    </script>
+</body>
+</html>
